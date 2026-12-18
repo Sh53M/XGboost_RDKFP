@@ -1,0 +1,2 @@
+dataset,original_model,n_original_compounds,n_valid_compounds,n_excluded_compounds,n_train,n_test,n_train_scaffolds,n_test_scaffolds,shared_scaffolds,n_features,train_R2,test_R2,train_RMSE,test_RMSE,train_MAE,test_MAE
+Scaffold-aware Kennard-Stone 80:20,XGBoost_RDKF.pkl,7167,7160,7,4838,2322,2042,511,0,2131,0.900307063225204,0.6596533038290456,0.37426135108111713,0.6722308309476105,0.27721810679502035,0.4980698213171904

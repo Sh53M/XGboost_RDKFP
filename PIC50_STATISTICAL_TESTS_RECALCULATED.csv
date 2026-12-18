@@ -1,0 +1,4 @@
+Test,Statistic,p_value
+Welch independent-samples t-test,-0.779289386589165,0.43584853825238007
+Mann–Whitney U test,5635115.0,0.8241181147769445
+Two-sample Kolmogorov–Smirnov test,0.04637222761663959,0.0022530187654791504

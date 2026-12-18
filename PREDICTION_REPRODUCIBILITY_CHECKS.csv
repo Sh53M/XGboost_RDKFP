@@ -1,0 +1,3 @@
+subset,assignment_rows,prediction_rows,row_count_match,model_indices_match,pIC50_match,scaffold_match,reconstructed_activity_match,maximum_prediction_difference,mean_prediction_difference,predictions_match
+TRAIN,4838,4838,True,True,True,True,True,4.7668457092697736e-07,1.0033328689962446e-07,True
+TEST,2322,2322,True,True,True,True,True,4.7363281296952664e-07,9.578295434068959e-08,True

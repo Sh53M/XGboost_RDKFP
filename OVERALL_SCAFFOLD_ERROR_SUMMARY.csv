@@ -1,0 +1,10 @@
+metric,value
+Number of test compounds,2322.0
+Number of test scaffolds,511.0
+R2,0.6596533003761442
+MAE,0.49806982477252426
+RMSE,0.6722308343575845
+Mean residual,0.06460395620386006
+Median absolute error,0.3815994461031065
+Spearman scaffold size vs MAE,0.2553490253536772
+Spearman scaffold size vs RMSE,0.35686101327627145
