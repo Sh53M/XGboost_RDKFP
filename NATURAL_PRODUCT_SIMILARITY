@@ -1,0 +1,177 @@
+import os
+import subprocess
+import tempfile
+import pandas as pd
+
+from rdkit import Chem, DataStructs
+from rdkit.Chem import RDKFingerprint
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+BASE = "/mnt/dados/PROJECT_TRAINING/sheida"
+
+TRAIN_CSV = (
+    BASE +
+    "/SCAFFOLD_VALIDATION/XGBOOST_KS_SCAFFOLD_RESULTS/"
+    "TRAIN_SCAFFOLD_KS.csv"
+)
+
+MOL2_DIR = BASE + "/mol2_with_charges_approved_in_lipinski"
+
+OUT = BASE + "/SCAFFOLD_VALIDATION/NATURAL_PRODUCT_SIMILARITY"
+
+os.makedirs(OUT, exist_ok=True)
+
+# Exact SMILES from LANaPDB version 1.xlsx
+CANDIDATES = {
+    "LANaPDB12205":
+        "CCC1CC2CN3CCC4(Nc5ccccc5C4=O)C(C(=O)OC)(C2)C13",
+
+    "LANaPDB9546":
+        "O=C(Oc1cc2oc3cc(O)c(O)cc3c(=O)c2c(O)c1"
+        "C1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O)c1ccccc1"
+}
+
+# ============================================================
+# LOAD SCAFFOLD TRAINING PARTITION
+# ============================================================
+
+train = pd.read_csv(TRAIN_CSV)
+
+ids = (
+    train["candidate_ids"]
+    .dropna()
+    .astype(str)
+    .str.split(";")
+    .explode()
+    .unique()
+)
+
+print("Scaffold-training compounds:", len(ids))
+
+# ============================================================
+# CONVERT MOL2 AND GENERATE RDK FINGERPRINTS
+# ============================================================
+
+train_fps = []
+failed = []
+
+with tempfile.TemporaryDirectory() as tmp:
+
+    for i, cid in enumerate(ids, 1):
+
+        mol2 = os.path.join(MOL2_DIR, cid + ".mol2")
+        sdf = os.path.join(tmp, cid + ".sdf")
+
+        result = subprocess.run(
+            ["obabel", mol2, "-O", sdf],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+        mol = None
+
+        if result.returncode == 0 and os.path.isfile(sdf):
+
+            supplier = Chem.SDMolSupplier(
+                sdf,
+                removeHs=True
+            )
+
+            mol = supplier[0] if len(supplier) else None
+
+        if mol is None:
+            failed.append(cid)
+
+        else:
+            fp = RDKFingerprint(mol)
+            train_fps.append((cid, fp))
+
+        if i % 500 == 0:
+            print(
+                f"Processed {i}/{len(ids)} | "
+                f"successful: {len(train_fps)} | "
+                f"failed: {len(failed)}"
+            )
+
+# ============================================================
+# REPORT STRUCTURE PROCESSING
+# ============================================================
+
+print("\nSuccessfully processed:", len(train_fps))
+print("Failed structures:", len(failed))
+
+pd.DataFrame(
+    {"failed_ID": failed}
+).to_csv(
+    os.path.join(OUT, "FAILED_TRAINING_STRUCTURES.csv"),
+    index=False
+)
+
+if not train_fps:
+    raise RuntimeError("No training fingerprints generated.")
+
+# ============================================================
+# MAXIMUM TANIMOTO SIMILARITY
+# ============================================================
+
+results = []
+
+for name, smiles in CANDIDATES.items():
+
+    mol = Chem.MolFromSmiles(smiles)
+
+    if mol is None:
+        raise ValueError(f"Invalid candidate SMILES: {name}")
+
+    query_fp = RDKFingerprint(mol)
+
+    similarities = DataStructs.BulkTanimotoSimilarity(
+        query_fp,
+        [fp for _, fp in train_fps]
+    )
+
+    best_index = max(
+        range(len(similarities)),
+        key=similarities.__getitem__
+    )
+
+    best_similarity = similarities[best_index]
+    nearest_id = train_fps[best_index][0]
+
+    results.append({
+        "candidate": name,
+        "max_tanimoto": best_similarity,
+        "nearest_training_ID": nearest_id,
+        "training_compounds_compared": len(train_fps)
+    })
+
+    print(f"\n{name}")
+    print(f"Maximum Tanimoto: {best_similarity:.4f}")
+    print(f"Nearest training ID: {nearest_id}")
+
+# ============================================================
+# SAVE RESULTS
+# ============================================================
+
+results_df = pd.DataFrame(results)
+
+results_df.to_csv(
+    os.path.join(OUT, "MAX_TANIMOTO_SIMILARITY.csv"),
+    index=False
+)
+
+print("\nResults saved in:", OUT)
+print("\nSimilarity analysis completed successfully.")
+
+failed_ID
+
+candidate,max_tanimoto,nearest_training_ID,training_compounds_compared
+LANaPDB12205,0.5839957604663487,782322,4838
+LANaPDB9546,0.5973684210526315,1324573,4838
+
+Candidate,Predicted_pIC50,RDK_nonzero_bits,PLIP_nonzero_features,PLIP_interactions_detected,90%_lower,90%_upper,95%_lower,95%_upper
+LANAPDB12205,7.397805690765381,1314,4,HP-ALA39; HP-LEU142; HP-VAL22; HY-GLY152; SB-LYS41,6.324684396256281,8.470926985274481,5.992852589405942,8.80275879212482
+LANAPDB9546,7.289637565612793,1328,7,HP-LEU14; HP-LEU142; HP-LEU61; HP-LEU86; HP-LYS41; HP-VAL22; HP-VAL70; HY-ASP153; HY-GLY20; HY-GLY94; HY-LEU14; HY-LEU91; HY-TYR90,6.216516271103693,8.362758860121893,5.884684464253354,8.694590666972232
